@@ -1,0 +1,10 @@
+node_modules/
+ideas/*.json
+.env
+.env.local
+*.log
+localhost-cert.pem
+localhost-key.pem
+.DS_Store
+Thumbs.db
+Thumbs.db:encryptable

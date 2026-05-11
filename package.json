@@ -1,0 +1,21 @@
+{
+  "name": "the-gate",
+  "version": "1.0.0",
+  "description": "The Gate — a multi-AI thesis auditor. Submit any idea, decision, or argument and four AIs debate it across three structured rounds, stress-testing your reasoning before you commit.",
+  "main": "server.js",
+  "bin": {
+    "the-gate": "./bin/the-gate.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "mcp": "node mcp-server.js"
+  },
+  "keywords": ["ai", "multi-ai", "debate", "consensus", "thesis-auditor", "decision-making", "llm", "claude", "gpt", "gemini", "grok", "mcp"],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

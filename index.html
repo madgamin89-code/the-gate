@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Gate — Thesis Auditor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0 }
+
+    :root {
+      --bg:        #08080f;
+      --surface:   #111118;
+      --surface2:  #1a1a24;
+      --border:    #2a2a3a;
+      --text:      #e2e2f0;
+      --muted:     #6b6b88;
+      --claude:    #7c3aed;
+      --gpt:       #059669;
+      --gemini:    #2563eb;
+      --grok:      #dc2626;
+      --consensus: #f59e0b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+    header h1 span { color: var(--claude); }
+    .ai-dots {
+      display: flex;
+      gap: 6px;
+      margin-left: auto;
+    }
+    .ai-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      opacity: 0.4;
+      transition: opacity 0.3s;
+    }
+    .ai-dot.active { opacity: 1; }
+    .ai-dot.claude  { background: var(--claude) }
+    .ai-dot.gpt     { background: var(--gpt) }
+    .ai-dot.gemini  { background: var(--gemini) }
+    .ai-dot.grok    { background: var(--grok) }
+
+    /* ── Main area ───────────────────────────────────────────── */
+    main {
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ── Input card ──────────────────────────────────────────── */
+    .input-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .idea-row {
+      display: flex;
+      gap: 10px;
+    }
+    #ideaInput {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 15px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #ideaInput:focus { border-color: var(--claude) }
+    #expandBtn {
+      background: var(--claude);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+    #expandBtn:disabled { opacity: 0.4; cursor: not-allowed }
+    #expandBtn:not(:disabled):hover { opacity: 0.85 }
+
+    .grounded-toggle {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+    .grounded-toggle:has(input:checked) { color: var(--consensus) }
+    .grounded-toggle input { display: none }
+    .grounded-label::before {
+      content: '⬡';
+      margin-right: 4px;
+      font-size: 11px;
+    }
+
+    .options-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .depth-toggle {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .depth-toggle label {
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--muted);
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .depth-toggle input { display: none }
+    .depth-toggle input:checked + label {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .keys-toggle {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .keys-toggle:hover { color: var(--text) }
+
+    .keys-panel {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .keys-panel.open { display: grid }
+    .key-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .key-field label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .key-field.claude label { color: var(--claude) }
+    .key-field.gpt    label { color: var(--gpt) }
+    .key-field.gemini label { color: var(--gemini) }
+    .key-field.grok   label { color: var(--grok) }
+    .key-field input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+      font-family: monospace;
+      padding: 7px 10px;
+      outline: none;
+    }
+    .key-field input:focus { border-color: var(--border) }
+
+    /* ── Status bar ──────────────────────────────────────────── */
+    #status {
+      font-size: 12px;
+      color: var(--muted);
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+    #status.active { display: flex }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--claude);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg) } }
+
+    /* ── Round sections ──────────────────────────────────────── */
+    .round-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+
+    .round-header {
+      padding: 12px 18px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .round-header .round-num {
+      background: var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+    }
+
+    .ai-response {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 12px;
+      animation: fadeIn 0.25s ease;
+    }
+    .ai-response:last-child { border-bottom: none }
+
+    .ai-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      align-self: flex-start;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .ai-badge.claude  { background: #7c3aed22; color: var(--claude); border: 1px solid #7c3aed44 }
+    .ai-badge.gpt     { background: #05966922; color: var(--gpt);    border: 1px solid #05966944 }
+    .ai-badge.gemini  { background: #2563eb22; color: var(--gemini); border: 1px solid #2563eb44 }
+    .ai-badge.grok    { background: #dc262622; color: var(--grok);   border: 1px solid #dc262644 }
+
+    .response-text {
+      color: var(--text);
+      line-height: 1.6;
+      flex: 1;
+    }
+    .response-text.streaming::after {
+      content: '▋';
+      animation: blink 0.8s step-end infinite;
+      color: var(--muted);
+    }
+    @keyframes blink { 50% { opacity: 0 } }
+
+    .error-text { color: #ef4444; font-style: italic }
+
+    /* ── Falsifiability block ────────────────────────────────── */
+    .falsification-block {
+      margin-top: 10px;
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+    }
+    .falsification-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .falsification-toggle:hover { color: var(--text) }
+    .falsification-toggle .toggle-arrow {
+      font-size: 9px;
+      transition: transform 0.15s;
+    }
+    .falsification-block.open .toggle-arrow { transform: rotate(90deg) }
+    .falsification-label-text { color: #f59e0b }
+    .falsification-text {
+      display: none;
+      margin-top: 8px;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.55;
+      font-style: italic;
+      opacity: 0.85;
+    }
+    .falsification-block.open .falsification-text { display: block }
+
+    /* ── Capacity check ──────────────────────────────────────── */
+    .capacity-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 12px;
+    }
+    .capacity-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 11px;
+    }
+    .capacity-badge.ok   { background: rgba(5,150,105,0.15); color: #34d399 }
+    .capacity-badge.fail { background: rgba(220,38,38,0.15);  color: #f87171 }
+    .capacity-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .capacity-note {
+      color: var(--muted);
+      font-size: 11px;
+      margin-left: 4px;
+    }
+
+    /* ── Consensus check ─────────────────────────────────────── */
+    .consensus-check {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+      animation: fadeIn 0.3s ease;
+    }
+    .agreement-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .agreement-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.5s ease;
+    }
+
+    /* ── Notes ───────────────────────────────────────────────── */
+    .notes-section {
+      margin-top: 16px;
+      border: 1px solid #2a3a2a;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .notes-header {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 10px 16px;
+      background: #0d1a0d;
+      border-bottom: 1px solid #2a3a2a;
+    }
+    .note-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #1a2a1a;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    .note-item:last-of-type { border-bottom: none }
+    .note-meta {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .note-add {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #0d1a0d;
+      border-top: 1px solid #2a3a2a;
+    }
+    .note-input {
+      flex: 1;
+      background: #111;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+      padding: 6px 10px;
+      resize: none;
+      font-family: inherit;
+      min-height: 36px;
+    }
+    .note-input:focus { outline: none; border-color: #2a3a2a }
+    .note-save-btn {
+      background: #1a3a1a;
+      border: 1px solid #2a5a2a;
+      color: #6ee7b7;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 0 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .note-save-btn:hover { background: #1f4a1f }
+
+    /* ── Consensus result ────────────────────────────────────── */
+    .consensus-card {
+      background: linear-gradient(135deg, #1a1208, #0f1a0a);
+      border: 1px solid var(--consensus);
+      border-radius: 12px;
+      padding: 20px;
+      animation: fadeIn 0.4s ease;
+    }
+    .consensus-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--consensus);
+      margin-bottom: 10px;
+    }
+    .consensus-text {
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+    .confidence-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .confidence-label { font-size: 12px; color: var(--muted) }
+    .confidence-bar {
+      flex: 1;
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .confidence-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--consensus), #10b981);
+      border-radius: 4px;
+      transition: width 0.8s ease;
+    }
+    .confidence-pct {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--consensus);
+      min-width: 40px;
+      text-align: right;
+    }
+    .decay-warning {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #1c1400;
+      border: 1px solid #92400e;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      animation: fadeIn 0.3s ease;
+    }
+    .decay-icon {
+      font-size: 16px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .decay-body { flex: 1 }
+    .decay-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f59e0b;
+      margin-bottom: 4px;
+    }
+    .decay-text {
+      font-size: 12px;
+      color: #d97706;
+      line-height: 1.5;
+    }
+
+    /* ── Action buttons ──────────────────────────────────────── */
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #2a220a;
+    }
+    .action-btn {
+      flex: 1;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s;
+    }
+    .action-btn:hover { opacity: 0.8 }
+    .btn-refine {
+      background: #1e1530;
+      color: var(--claude);
+      border: 1px solid #7c3aed55;
+    }
+    .btn-branch {
+      background: #0f2018;
+      color: var(--gpt);
+      border: 1px solid #05966955;
+    }
+    .branch-badge {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: #05966922;
+      color: var(--gpt);
+      border: 1px solid #05966944;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────── */
+    aside {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .aside-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .refresh-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px;
+      transition: color 0.2s;
+    }
+    .refresh-btn:hover { color: var(--text) }
+
+    #ideasList {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 4px;
+    }
+
+    /* ── Tree nodes ──────────────────────────────────────────── */
+    .tree-node { position: relative }
+
+    .tree-children {
+      border-left: 1px solid var(--border);
+      margin-left: 16px;
+    }
+
+    .tree-node-content {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 9px 10px;
+      margin: 2px 2px 2px 0;
+      border-radius: 7px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+      position: relative;
+    }
+    .tree-node-content:hover { background: var(--surface2); border-color: var(--border) }
+    .tree-node-content.active { background: #7c3aed11; border-color: var(--claude) }
+
+    .tree-node-text {
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.4;
+    }
+
+    .tree-node-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mode-badge {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .mode-fresh   { background: #7c3aed22; color: var(--claude) }
+    .mode-refine  { background: #f59e0b22; color: var(--consensus) }
+    .mode-expand  { background: #05966922; color: var(--gpt) }
+
+    .tree-score {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .no-ideas {
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* ── Scrollbar ───────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px }
+    ::-webkit-scrollbar-track { background: transparent }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>THE <span>GATE</span></h1>
+  <div class="ai-dots">
+    <div class="ai-dot claude" id="dot-claude" title="Claude"></div>
+    <div class="ai-dot gpt"    id="dot-gpt"    title="GPT-4o"></div>
+    <div class="ai-dot gemini" id="dot-gemini" title="Gemini"></div>
+    <div class="ai-dot grok"   id="dot-grok"   title="Grok"></div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Input card -->
+  <div class="input-card">
+    <div class="idea-row">
+      <input id="ideaInput" type="text" placeholder="Enter an idea to expand..." autocomplete="off">
+      <button id="expandBtn">Expand ▶</button>
+    </div>
+
+    <div class="options-row">
+      <div class="depth-toggle">
+        <input type="radio" name="depth" id="depthFull" value="full" checked>
+        <label for="depthFull">Full (3 rounds)</label>
+        <input type="radio" name="depth" id="depthQuick" value="quick">
+        <label for="depthQuick">Quick</label>
+      </div>
+      <label class="grounded-toggle" title="Each AI must state what evidence would falsify its position">
+        <input type="checkbox" id="groundedToggle">
+        <span class="grounded-label">Grounded</span>
+      </label>
+      <button class="keys-toggle" id="keysToggle">API Keys ▾</button>
+    </div>
+
+    <div class="keys-panel" id="keysPanel">
+      <div class="key-field claude">
+        <label>Claude</label>
+        <input type="password" id="key-claude" placeholder="sk-ant-..." autocomplete="off">
+      </div>
+      <div class="key-field gpt">
+        <label>GPT-4o</label>
+        <input type="password" id="key-gpt" placeholder="sk-..." autocomplete="off">
+      </div>
+      <div class="key-field gemini">
+        <label>Gemini</label>
+        <input type="password" id="key-gemini" placeholder="AIza..." autocomplete="off">
+      </div>
+      <div class="key-field grok">
+        <label>Grok</label>
+        <input type="password" id="key-grok" placeholder="xai-..." autocomplete="off">
+      </div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div id="status">
+    <div class="spinner"></div>
+    <span id="statusText">Initialising...</span>
+  </div>
+
+  <!-- Debate output injected here -->
+  <div id="output"></div>
+</main>
+
+<aside>
+  <div class="aside-header">
+    <span>Saved Ideas</span>
+    <button class="refresh-btn" id="refreshBtn" title="Refresh">↺</button>
+  </div>
+  <div id="ideasList"><div class="no-ideas">No ideas yet</div></div>
+</aside>
+
+<script>
+'use strict'
+
+const BASE = window.location.origin
+
+// ── Persistence ───────────────────────────────────────────────────────────────
+const KEYS_STORE = 'thegate-keys'
+
+function loadKeys() {
+  try { return JSON.parse(localStorage.getItem(KEYS_STORE) || '{}') } catch { return {} }
+}
+function saveKeys(keys) {
+  localStorage.setItem(KEYS_STORE, JSON.stringify(keys))
+}
+
+const savedKeys = loadKeys()
+for (const ai of ['claude', 'gpt', 'gemini', 'grok']) {
+  const el = document.getElementById('key-' + ai)
+  if (savedKeys[ai]) el.value = savedKeys[ai]
+  el.addEventListener('change', () => {
+    const k = loadKeys()
+    k[ai] = el.value.trim()
+    saveKeys(k)
+    updateDots()
+  })
+}
+
+function getKeys() {
+  const keys = {}
+  for (const ai of ['claude', 'gpt', 'gemini', 'grok']) {
+    const v = document.getElementById('key-' + ai).value.trim()
+    if (v) keys[ai] = v
+  }
+  return keys
+}
+
+function updateDots() {
+  const keys = getKeys()
+  for (const ai of ['claude', 'gpt', 'gemini', 'grok']) {
+    document.getElementById('dot-' + ai).classList.toggle('active', !!keys[ai])
+  }
+}
+updateDots()
+
+// ── Keys panel toggle ─────────────────────────────────────────────────────────
+document.getElementById('keysToggle').addEventListener('click', () => {
+  document.getElementById('keysPanel').classList.toggle('open')
+})
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls)  e.className = cls
+  if (text) e.textContent = text
+  return e
+}
+
+function aiBadge(ai) {
+  return el('div', 'ai-badge ' + ai, ai.toUpperCase())
+}
+
+function setStatus(text, active = true) {
+  const s = document.getElementById('status')
+  s.classList.toggle('active', active)
+  document.getElementById('statusText').textContent = text
+}
+
+// ── Round section builder ─────────────────────────────────────────────────────
+const ROUND_LABELS = { 1: 'Initial Positions', 2: 'Rebuttal', 3: 'Synthesis + Vote' }
+const sections = {}
+const responseEls = {}
+
+function getOrCreateSection(round) {
+  if (sections[round]) return sections[round]
+
+  const sec = el('div', 'round-section')
+  const hdr = el('div', 'round-header')
+  const num = el('span', 'round-num', 'Round ' + round)
+  hdr.appendChild(num)
+  hdr.appendChild(document.createTextNode(' — ' + (ROUND_LABELS[round] || 'Round ' + round)))
+  sec.appendChild(hdr)
+  document.getElementById('output').appendChild(sec)
+  sections[round] = sec
+  return sec
+}
+
+function parseFalsificationClient(text, round) {
+  if (!text || typeof text !== 'string') return null
+  const prefix = round === 'r2' ? 'Undermined by:' : 'Falsified by:'
+  const idx = text.indexOf(prefix)
+  if (idx === -1) return null
+  return text.slice(idx + prefix.length).trim().split('\n')[0].trim() || null
+}
+
+function appendFalsification(row, falsText, labelText) {
+  if (!falsText || row.querySelector('.falsification-block')) return
+  const block   = el('div', 'falsification-block')
+  const toggle  = el('div', 'falsification-toggle')
+  const arrow   = el('span', 'toggle-arrow', '▶')
+  const label   = el('span', 'falsification-label-text', labelText || 'Falsified by')
+  const colon   = document.createTextNode(':')
+  toggle.appendChild(arrow)
+  toggle.appendChild(label)
+  toggle.appendChild(colon)
+  const body = el('div', 'falsification-text', falsText)
+  block.appendChild(toggle)
+  block.appendChild(body)
+  toggle.addEventListener('click', () => block.classList.toggle('open'))
+  row.appendChild(block)
+}
+
+function getOrCreateResponse(round, ai) {
+  const key = round + '-' + ai
+  if (responseEls[key]) return responseEls[key]
+
+  const sec  = getOrCreateSection(round)
+  const row  = el('div', 'ai-response')
+  const text = el('div', 'response-text streaming')
+  row.appendChild(aiBadge(ai))
+  row.appendChild(text)
+  sec.appendChild(row)
+  responseEls[key] = text
+  return text
+}
+
+// ── Expand ────────────────────────────────────────────────────────────────────
+document.getElementById('expandBtn').addEventListener('click', startExpansion)
+document.getElementById('ideaInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startExpansion()
+})
+
+function startExpansion() {
+  const idea = document.getElementById('ideaInput').value.trim()
+  if (!idea) return
+  triggerExpansion({ idea, mode: 'fresh' })
+}
+
+function triggerExpansion({ idea, mode = 'fresh', parentId = null, seed = null, seedSource = null }) {
+  const keys = getKeys()
+  if (!Object.keys(keys).length) {
+    alert('Enter at least one API key to expand an idea.')
+    document.getElementById('keysPanel').classList.add('open')
+    return
+  }
+
+  const depth    = document.querySelector('input[name="depth"]:checked').value
+  const grounded = document.getElementById('groundedToggle').checked
+
+  // Reset output
+  document.getElementById('output').innerHTML = ''
+  Object.keys(sections).forEach(k => delete sections[k])
+  Object.keys(responseEls).forEach(k => delete responseEls[k])
+
+  document.getElementById('expandBtn').disabled = true
+
+  const modeLabel = mode === 'refine' ? 'Refining...' : mode === 'expand' ? 'Expanding branch...' : 'Starting expansion...'
+  setStatus(modeLabel)
+
+  const params = new URLSearchParams({ idea: idea || seed, depth, mode, grounded: grounded ? '1' : '0' })
+  if (parentId)   params.set('parentId', parentId)
+  if (seed)       params.set('seed', seed)
+  if (seedSource) params.set('seedSource', seedSource)
+  for (const [ai, key] of Object.entries(keys)) params.set(ai + '_key', key)
+
+  const source = new EventSource(BASE + '/api/expand/stream?' + params.toString())
+
+  source.addEventListener('capacity', e => {
+    const d = JSON.parse(e.data)
+    const out = document.getElementById('output')
+    const row = document.createElement('div')
+    row.className = 'capacity-row'
+    row.style.flexDirection = 'column'
+    row.style.alignItems = 'flex-start'
+    const badges = document.createElement('div')
+    badges.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px'
+    const failureMap = Object.fromEntries(d.failed.map(f => [f.ai, f.reason]))
+    badges.innerHTML = d.results.map(r => `
+      <span class="capacity-badge ${r.ok ? 'ok' : 'fail'}" title="${failureMap[r.ai] || ''}">
+        <span class="capacity-dot"></span>${r.ai.toUpperCase()}${r.ok ? '' : ' ✕'}
+      </span>
+    `).join('')
+    row.appendChild(badges)
+    if (d.failed.length) {
+      d.failed.forEach(f => {
+        const note = document.createElement('div')
+        note.style.cssText = 'font-size:11px;color:#f87171;margin-top:4px;word-break:break-all'
+        note.textContent = `${f.ai.toUpperCase()} error: ${f.reason || 'unknown'}`
+        row.appendChild(note)
+      })
+    }
+    out.appendChild(row)
+    setStatus(`Capacity check — ${d.available.length} AIs ready`)
+  })
+
+  source.addEventListener('round', e => {
+    const d = JSON.parse(e.data)
+    if (d.status === 'start') {
+      setStatus(`Round ${d.round}: ${ROUND_LABELS[d.round] || ''}...`)
+      getOrCreateSection(d.round)
+    } else if (d.status === 'skip') {
+      setStatus('Consensus reached — skipping Round 3 synthesis')
+    }
+  })
+
+  source.addEventListener('response', e => {
+    const d = JSON.parse(e.data)
+    const textEl = getOrCreateResponse(d.round, d.ai)
+    textEl.classList.remove('streaming')
+
+    if (d.round === 3 && d.parsed && d.parsed.position) {
+      textEl.textContent = d.parsed.position
+      if (d.parsed.vote) {
+        const vote = el('span', '', ' — Vote: ' + d.parsed.vote.toUpperCase())
+        vote.style.cssText = 'font-size:11px;color:var(--muted);margin-left:4px'
+        textEl.appendChild(vote)
+      }
+    } else {
+      textEl.textContent = d.text
+    }
+
+    const falsText = d.falsification || (d.round === 3 && d.parsed && d.parsed.falsification)
+    if (falsText) {
+      const labelText = d.round === 2 ? 'Undermined by' : 'Falsified by'
+      appendFalsification(textEl.closest('.ai-response'), falsText, labelText)
+    }
+  })
+
+  source.addEventListener('error', e => {
+    if (!e.data) return
+    const d = JSON.parse(e.data)
+    if (d.round && d.ai) {
+      const textEl = getOrCreateResponse(d.round, d.ai)
+      textEl.classList.remove('streaming')
+      textEl.classList.add('error-text')
+      textEl.textContent = '(error) ' + d.error
+    }
+  })
+
+  source.addEventListener('quality', e => {
+    const d = JSON.parse(e.data)
+    if (!d.lowSignal.length && d.divergence === undefined) return
+    const out = document.getElementById('output')
+    const row = el('div', 'quality-row')
+    const divColor = d.divergence >= 60 ? 'var(--gpt)' : d.divergence >= 35 ? 'var(--consensus)' : 'var(--grok)'
+    row.innerHTML = `
+      <span style="white-space:nowrap;font-size:11px;color:var(--muted)">R1 divergence</span>
+      <div class="agreement-bar">
+        <div class="agreement-fill" style="width:${d.divergence}%;background:${divColor}"></div>
+      </div>
+      <span style="font-weight:600;min-width:36px;text-align:right;font-size:12px">${d.divergence}%</span>
+      ${d.lowSignal.length ? `<span style="font-size:11px;color:var(--muted)">low signal: ${d.lowSignal.join(', ')} excluded from R2</span>` : ''}
+    `
+    out.appendChild(row)
+  })
+
+  source.addEventListener('decay', e => {
+    const d   = JSON.parse(e.data)
+    const out = document.getElementById('output')
+    const div = document.createElement('div')
+    div.className = 'decay-warning'
+    div.innerHTML = `
+      <span class="decay-icon">⚠</span>
+      <div class="decay-body">
+        <div class="decay-title">Low-conflict convergence</div>
+        <div class="decay-text">Divergence ${d.divergence}% · Convergence ${d.convergence}% — AIs started from similar positions and agreed strongly. This output may reflect shared bias rather than genuine insight. Treat with extra skepticism.</div>
+      </div>`
+    out.appendChild(div)
+  })
+
+  source.addEventListener('nominations', e => {
+    const d = JSON.parse(e.data)
+    if (!Object.keys(d.nominations).length) return
+    const out = document.getElementById('output')
+    const row = el('div', 'capacity-row')
+    row.innerHTML = '<span style="font-size:11px;color:var(--muted);white-space:nowrap">Peer nominations</span>'
+    const sorted = Object.entries(d.nominations).sort((a, b) => b[1] - a[1])
+    for (const [ai, votes] of sorted) {
+      const badge = el('span', `capacity-badge ok ${ai}`)
+      badge.style.cssText = `background:rgba(var(--${ai}-rgb,100,100,100),0.15)`
+      badge.innerHTML = `<span class="capacity-dot" style="background:var(--${ai})"></span>${ai.toUpperCase()} ×${votes}`
+      row.appendChild(badge)
+    }
+    out.appendChild(row)
+  })
+
+  source.addEventListener('consensus_check', e => {
+    const d = JSON.parse(e.data)
+    const out = document.getElementById('output')
+    const row = el('div', 'consensus-check')
+    row.innerHTML = `
+      <span style="white-space:nowrap">Agreement score</span>
+      <div class="agreement-bar">
+        <div class="agreement-fill" style="width:${d.score}%;background:${d.score >= d.threshold ? 'var(--gpt)' : 'var(--grok)'}"></div>
+      </div>
+      <span style="font-weight:600;min-width:36px;text-align:right">${d.score}%</span>
+      <span style="font-size:11px">${d.score >= d.threshold ? '✓ consensus' : '→ round 3'}</span>
+    `
+    out.appendChild(row)
+  })
+
+  // Track r1 responses for branch seeding
+  const r1Snapshot = {}
+  source.addEventListener('response', e => {
+    const d = JSON.parse(e.data)
+    if (d.round === 1) r1Snapshot[d.ai] = d.text
+  })
+
+  source.addEventListener('complete', e => {
+    const d = JSON.parse(e.data)
+
+    const card = el('div', 'consensus-card')
+    card.innerHTML = `
+      <div class="consensus-label">Consensus${d.mode && d.mode !== 'fresh' ? ' <span style="font-size:10px;opacity:0.6">(${d.mode})</span>' : ''}</div>
+      <div class="consensus-text">${d.consensus || 'No consensus reached.'}</div>
+    `
+
+    // Refine + Best Branch action buttons
+    const actionRow = el('div', 'action-row')
+
+    const refineBtn = el('button', 'action-btn btn-refine', '↺ Refine this conclusion')
+    refineBtn.addEventListener('click', () => triggerExpansion({
+      idea: d.consensus, mode: 'refine', parentId: d.id, seed: d.consensus, seedSource: 'consensus'
+    }))
+
+    const branchBtn = el('button', 'action-btn btn-branch')
+    branchBtn.textContent = d.bestBranchAI
+      ? `⤷ Best Branch (${d.bestBranchAI.toUpperCase()})`
+      : '⤷ Best Branch'
+    branchBtn.addEventListener('click', () => {
+      const branchSeed = r1Snapshot[d.bestBranchAI] || d.consensus
+      triggerExpansion({ idea: branchSeed, mode: 'expand', parentId: d.id, seed: branchSeed, seedSource: d.bestBranchAI })
+    })
+
+    actionRow.appendChild(refineBtn)
+    actionRow.appendChild(branchBtn)
+    card.appendChild(actionRow)
+
+    // Highlight best branch AI response card
+    if (d.bestBranchAI) {
+      const branchEl = responseEls['1-' + d.bestBranchAI]
+      if (branchEl) {
+        const row = branchEl.closest('.ai-response')
+        if (row) {
+          const badge = el('span', 'branch-badge', 'best branch')
+          row.querySelector('.ai-badge').appendChild(badge)
+        }
+      }
+    }
+
+    document.getElementById('output').appendChild(card)
+
+    source.close()
+    document.getElementById('expandBtn').disabled = false
+    setStatus('Complete — saved as ' + d.id, false)
+    loadIdeas()
+  })
+
+  source.onerror = () => {
+    source.close()
+    document.getElementById('expandBtn').disabled = false
+    setStatus('Connection error', false)
+  }
+}
+
+// ── Ideas sidebar — nested tree ───────────────────────────────────────────────
+function renderTreeNode(idea, childMap, depth) {
+  const node = document.createElement('div')
+  node.className = 'tree-node'
+
+  const content = document.createElement('div')
+  content.className = 'tree-node-content'
+  content.style.paddingLeft = (8 + depth * 14) + 'px'
+  content.dataset.id = idea.id
+
+  const modeClass = { fresh: 'mode-fresh', refine: 'mode-refine', expand: 'mode-expand' }[idea.mode] || 'mode-fresh'
+  const label = { fresh: 'fresh', refine: 'refine', expand: 'branch' }[idea.mode] || 'fresh'
+  const truncated = (idea.idea || '').slice(0, 52) + ((idea.idea || '').length > 52 ? '…' : '')
+  const divColor = (idea.divergence || 0) >= 60 ? 'var(--gpt)' : (idea.divergence || 0) >= 35 ? 'var(--consensus)' : 'var(--grok)'
+
+  content.innerHTML = `
+    <div class="tree-node-text">${truncated}</div>
+    <div class="tree-node-meta">
+      <span class="mode-badge ${modeClass}">${label}</span>
+      <span class="tree-score">⟳ ${idea.confidence || 0}%</span>
+      <span class="tree-score" style="color:${divColor}">↔ ${idea.divergence || 0}%</span>
+    </div>
+  `
+  content.addEventListener('click', () => loadIdeaDetail(idea.id, content))
+  node.appendChild(content)
+
+  const kids = childMap[idea.id] || []
+  if (kids.length) {
+    const childWrap = document.createElement('div')
+    childWrap.className = 'tree-children'
+    kids.forEach(kid => childWrap.appendChild(renderTreeNode(kid, childMap, depth + 1)))
+    node.appendChild(childWrap)
+  }
+
+  return node
+}
+
+async function loadIdeas() {
+  try {
+    const ideas = await fetch(BASE + '/api/ideas').then(r => r.json())
+    const list  = document.getElementById('ideasList')
+    list.innerHTML = ''
+
+    if (!ideas.length) {
+      list.innerHTML = '<div class="no-ideas">No ideas yet</div>'
+      return
+    }
+
+    // Build parent → children map
+    const childMap = {}
+    const idSet    = new Set(ideas.map(i => i.id))
+    for (const idea of ideas) {
+      const pid = (idea.parentId && idSet.has(idea.parentId)) ? idea.parentId : 'root'
+      if (!childMap[pid]) childMap[pid] = []
+      childMap[pid].push(idea)
+    }
+
+    // Render roots first, then any orphans
+    const rendered = new Set()
+    const renderBranch = (pid) => {
+      (childMap[pid] || []).forEach(idea => {
+        rendered.add(idea.id)
+        list.appendChild(renderTreeNode(idea, childMap, 0))
+      })
+    }
+    renderBranch('root')
+    ideas.forEach(i => { if (!rendered.has(i.id)) list.appendChild(renderTreeNode(i, childMap, 0)) })
+  } catch {}
+}
+
+async function loadIdeaDetail(id, itemEl) {
+  document.querySelectorAll('.tree-node-content').forEach(i => i.classList.remove('active'))
+  itemEl.classList.add('active')
+
+  try {
+    const data = await fetch(BASE + '/api/ideas/' + id).then(r => r.json())
+
+    document.getElementById('output').innerHTML = ''
+    Object.keys(sections).forEach(k => delete sections[k])
+    Object.keys(responseEls).forEach(k => delete responseEls[k])
+
+    document.getElementById('ideaInput').value = data.idea
+
+    for (const [ai, text] of Object.entries(data.rounds.r1 || {})) {
+      const rowEl = getOrCreateResponse(1, ai)
+      rowEl.classList.remove('streaming')
+      rowEl.textContent = text?.error ? '(error) ' + text.error : text
+      if (typeof text === 'string') {
+        const f = parseFalsificationClient(text, 'r1')
+        if (f) appendFalsification(rowEl.closest('.ai-response'), f, 'Falsified by')
+      }
+    }
+
+    if (data.rounds.r2 && Object.keys(data.rounds.r2).length) {
+      for (const [ai, text] of Object.entries(data.rounds.r2)) {
+        const rowEl = getOrCreateResponse(2, ai)
+        rowEl.classList.remove('streaming')
+        rowEl.textContent = text?.error ? '(error) ' + text.error : text
+        if (typeof text === 'string') {
+          const f = parseFalsificationClient(text, 'r2')
+          if (f) appendFalsification(rowEl.closest('.ai-response'), f, 'Undermined by')
+        }
+      }
+    }
+
+    if (data.rounds.r3 && Object.keys(data.rounds.r3).length) {
+      for (const [ai, val] of Object.entries(data.rounds.r3)) {
+        const rowEl = getOrCreateResponse(3, ai)
+        rowEl.classList.remove('streaming')
+        rowEl.textContent = val?.error ? '(error) ' + val.error : (val?.position || val?.raw || JSON.stringify(val))
+        if (val?.falsification) appendFalsification(rowEl.closest('.ai-response'), val.falsification, 'Falsified by')
+      }
+    }
+
+    const card = document.createElement('div')
+    card.className = 'consensus-card'
+    card.innerHTML = `
+      <div class="consensus-label">Consensus</div>
+      <div class="consensus-text">${data.consensus || 'No consensus reached.'}</div>
+    `
+    document.getElementById('output').appendChild(card)
+
+    if (data.decayWarning) {
+      const div = document.createElement('div')
+      div.className = 'decay-warning'
+      div.innerHTML = `
+        <span class="decay-icon">⚠</span>
+        <div class="decay-body">
+          <div class="decay-title">Low-conflict convergence</div>
+          <div class="decay-text">Divergence ${data.divergence || 0}% · Convergence ${data.confidence || 0}% — AIs started from similar positions and agreed strongly. This output may reflect shared bias rather than genuine insight. Treat with extra skepticism.</div>
+        </div>`
+      document.getElementById('output').appendChild(div)
+    }
+
+    renderNotes(data, id)
+  } catch(e) {
+    console.error(e)
+  }
+}
+
+function renderNotes(data, id) {
+  const out     = document.getElementById('output')
+  const section = document.createElement('div')
+  section.className = 'notes-section'
+
+  const header = document.createElement('div')
+  header.className = 'notes-header'
+  header.textContent = 'Notes'
+  section.appendChild(header)
+
+  const notes = data.notes || []
+  notes.forEach(n => {
+    const item = document.createElement('div')
+    item.className = 'note-item'
+    item.textContent = n.text
+    const meta = document.createElement('div')
+    meta.className = 'note-meta'
+    meta.textContent = new Date(n.timestamp).toLocaleString()
+    item.appendChild(meta)
+    section.appendChild(item)
+  })
+
+  const addRow  = document.createElement('div')
+  addRow.className = 'note-add'
+  const input   = document.createElement('textarea')
+  input.className = 'note-input'
+  input.placeholder = 'Add a note…'
+  input.rows = 2
+  const btn     = document.createElement('button')
+  btn.className = 'note-save-btn'
+  btn.textContent = 'Save'
+  btn.addEventListener('click', async () => {
+    const text = input.value.trim()
+    if (!text) return
+    btn.disabled = true
+    try {
+      const res = await fetch(BASE + '/api/ideas/' + id + '/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      })
+      if (res.ok) {
+        const note = await res.json()
+        input.value = ''
+        const item = document.createElement('div')
+        item.className = 'note-item'
+        item.textContent = note.text
+        const meta = document.createElement('div')
+        meta.className = 'note-meta'
+        meta.textContent = new Date(note.timestamp).toLocaleString()
+        item.appendChild(meta)
+        section.insertBefore(item, addRow)
+      }
+    } finally { btn.disabled = false }
+  })
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) btn.click() })
+  addRow.appendChild(input)
+  addRow.appendChild(btn)
+  section.appendChild(addRow)
+  out.appendChild(section)
+}
+
+document.getElementById('refreshBtn').addEventListener('click', loadIdeas)
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadIdeas()
+</script>
+</body>
+</html>
